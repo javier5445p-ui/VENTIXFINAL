@@ -1,0 +1,15 @@
+VENTIX - BASE DE DATOS SQLITE
+
+La aplicación usa SQLite mediante Entity Framework Core. La base de datos se crea en el archivo ventix.db.
+
+Abre una terminal en la carpeta que contiene TicketSale.csproj y ejecuta:
+
+  dotnet restore
+  dotnet run
+
+La migración inicial está incluida en el proyecto. Program.cs aplica automáticamente las migraciones pendientes al iniciar la API. Para crear migraciones tras modificar los modelos, instala dotnet-ef 9.0.0 y ejecuta:
+
+  dotnet tool install --global dotnet-ef --version 9.0.0
+  dotnet ef migrations add Nombre --context TicketSaleSqliteDbContext --output-dir Migrations/SQLite
+
+Si ya existe una base ventix.db con información, haz una copia antes de cambiar modelos o recrear migraciones. No borres el archivo para evitar perder datos.

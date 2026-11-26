@@ -1,0 +1,897 @@
+{
+    "info":  {
+                 "_postman_id":  "7d2d7a5a-b6d5-4f4f-8a9a-c6b7e0d9a11e",
+                 "name":  "TicketSale API",
+                 "description":  "Pruebas de la API TicketSale con SQLite. Ejecutar con \u0027Run collection\u0027 de arriba hacia abajo: cada carpeta usa los ids y tokens que dejó la anterior. Incluye paginación y consulta de detalle de venta con cliente y entradas. Los datos se guardan en la base de datos; cada ejecución usa correos nuevos, así que se puede repetir sin limpiar nada. El administrador se crea solo la primera vez que inicia la API.",
+                 "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+             },
+    "item":  [
+                 {
+                     "name":  "1. Usuario",
+                     "item":  [
+                                  {
+                                      "name":  "Registrar cliente",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/clientes",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "clientes"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"nombre\": \"Carlos Pérez\",\n  \"correo\": \"{{clienteCorreo}}\",\n  \"password\": \"{{clientePassword}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.collectionVariables.set(\u0027clienteCorreo\u0027, \u0027carlos+\u0027 + Date.now() + \u0027@example.com\u0027);"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    },
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Cliente registrado (201)\u0027, function () { pm.response.to.have.status(201); });",
+                                                                                    "var j = pm.response.json();",
+                                                                                    "pm.test(\u0027No expone el hash de la contraseña\u0027, function () { pm.expect(j).to.not.have.property(\u0027passwordHash\u0027); pm.expect(j.rol).to.equal(\u0027Cliente\u0027); });",
+                                                                                    "pm.collectionVariables.set(\u0027clienteId\u0027, j.id);"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "Login cliente",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/auth/login",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "auth",
+                                                                               "login"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"correo\": \"{{clienteCorreo}}\",\n  \"password\": \"{{clientePassword}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Login correcto (200)\u0027, function () { pm.response.to.have.status(200); });",
+                                                                                    "var j = pm.response.json();",
+                                                                                    "pm.test(\u0027Devuelve token\u0027, function () { pm.expect(j.token).to.be.a(\u0027string\u0027).and.not.empty; });",
+                                                                                    "pm.collectionVariables.set(\u0027clienteToken\u0027, j.token);",
+                                                                                    "pm.collectionVariables.set(\u0027clienteId\u0027, j.clienteId);"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "POST Comprar entradas",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{clienteToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/ventas",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ventas"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"tipoTicketId\": \"{{tipoTicketId}}\",\n  \"cantidad\": 2\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Compra creada (201)\u0027, function () { pm.response.to.have.status(201); });",
+                                                                                    "var j = pm.response.json();",
+                                                                                    "pm.test(\u0027Total = precio x cantidad\u0027, function () { pm.expect(j.venta.total).to.equal(300); pm.expect(j.venta.estado).to.equal(\u0027Pagado\u0027); });",
+                                                                                    "pm.test(\u0027Se emitió un ticket por entrada\u0027, function () { pm.expect(j.tickets.length).to.equal(2); pm.expect(j.tickets[0].codigo).to.match(/^TK-/); });",
+                                                                                    "pm.collectionVariables.set(\u0027ventaId\u0027, j.venta.id);",
+                                                                                    "pm.collectionVariables.set(\u0027ticketId\u0027, j.tickets[0].id);"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "GET Mi perfil",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{clienteToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/clientes/me",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "clientes",
+                                                                               "me"
+                                                                           ]
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Responde 200\u0027, function () { pm.response.to.have.status(200); });"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "GET Mis ventas",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{clienteToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/ventas/cliente/{{clienteId}}?pagina=1&tamanoPagina=20",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ventas",
+                                                                               "cliente",
+                                                                               "{{clienteId}}"
+                                                                           ],
+                                                                  "query":  [
+                                                                                {
+                                                                                    "key":  "pagina",
+                                                                                    "value":  "1"
+                                                                                },
+                                                                                {
+                                                                                    "key":  "tamanoPagina",
+                                                                                    "value":  "20"
+                                                                                }
+                                                                           ]
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Responde 200\u0027, function () { pm.response.to.have.status(200); });",
+                                                                                    "pm.test(\u0027Aparece la venta\u0027, function () { pm.expect(pm.response.json().length).to.be.above(0); });",
+                                                                                    "pm.test(\u0027Incluye metadatos de paginación\u0027, function () { pm.expect(pm.response.headers.get(\u0027X-Pagina\u0027)).to.equal(\u00271\u0027); pm.expect(pm.response.headers.get(\u0027X-Tamano-Pagina\u0027)).to.equal(\u002720\u0027); pm.expect(pm.response.headers.get(\u0027X-Total-Elementos\u0027)).to.exist; });"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "GET Detalle de mi venta",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{clienteToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/ventas/{{ventaId}}/detalle",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "ventas",
+                                                                               "{{ventaId}}",
+                                                                               "detalle"
+                                                                           ]
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Responde 200\u0027, function () { pm.response.to.have.status(200); });",
+                                                                                    "var j = pm.response.json();",
+                                                                                    "pm.test(\u0027Incluye cliente y entradas\u0027, function () { pm.expect(j.clienteCorreo).to.equal(pm.collectionVariables.get(\u0027clienteCorreo\u0027)); pm.expect(j.tickets.length).to.equal(2); });"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "GET Mis tickets emitidos",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{clienteToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/tickets-emitidos/cliente/{{clienteId}}",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "tickets-emitidos",
+                                                                               "cliente",
+                                                                               "{{clienteId}}"
+                                                                           ]
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Responde 200\u0027, function () { pm.response.to.have.status(200); });",
+                                                                                    "pm.test(\u0027Hay 2 tickets válidos\u0027, function () { var t = pm.response.json(); pm.expect(t.length).to.equal(2); pm.expect(t[0].estado).to.equal(\u0027Valido\u0027); });"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "GET Listar eventos",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/eventos",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "eventos"
+                                                                           ]
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Responde 200\u0027, function () { pm.response.to.have.status(200); });",
+                                                                                    "pm.test(\u0027Incluye el evento creado\u0027, function () { var ids = pm.response.json().map(function (e) { return e.id; }); pm.expect(ids).to.include(pm.collectionVariables.get(\u0027eventoId\u0027)); });"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ]
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "2. Administrador",
+                     "item":  [
+                                  {
+                                      "name":  "Login administrador",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/auth/login",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "auth",
+                                                                               "login"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"correo\": \"{{adminCorreo}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               },
+                                                      "description":  "El administrador se crea solo al iniciar la API con los datos de appsettings.json (sección Admin)."
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Login correcto (200)\u0027, function () { pm.response.to.have.status(200); });",
+                                                                                    "var j = pm.response.json();",
+                                                                                    "pm.test(\u0027Devuelve token y rol Administrador\u0027, function () { pm.expect(j.token).to.be.a(\u0027string\u0027).and.not.empty; pm.expect(j.rol).to.equal(\u0027Administrador\u0027); });",
+                                                                                    "pm.collectionVariables.set(\u0027adminToken\u0027, j.token);"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "POST Crear evento",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/eventos",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "eventos"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"nombre\": \"Concierto 2027\",\n  \"descripcion\": \"Evento musical\",\n  \"lugar\": \"Lima\",\n  \"fecha\": \"{{fechaEvento}}\",\n  \"categoria\": \"Concierto\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "prerequest",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.collectionVariables.set(\u0027fechaEvento\u0027, new Date(Date.now() + 90 * 24 * 3600 * 1000).toISOString());",
+                                                                                    "pm.collectionVariables.set(\u0027fechaEventoNueva\u0027, new Date(Date.now() + 120 * 24 * 3600 * 1000).toISOString());"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    },
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Evento creado (201)\u0027, function () { pm.response.to.have.status(201); });",
+                                                                                    "var j = pm.response.json();",
+                                                                                    "pm.test(\u0027Tiene id y está activo\u0027, function () { pm.expect(j.id).to.be.a(\u0027string\u0027).and.not.empty; pm.expect(j.activo).to.equal(true); });",
+                                                                                    "pm.collectionVariables.set(\u0027eventoId\u0027, j.id);"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "POST Crear tipo de ticket",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/tickets",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "tickets"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"eventoId\": \"{{eventoId}}\",\n  \"nombre\": \"VIP\",\n  \"precio\": 120,\n  \"stock\": 100\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Tipo de ticket creado (201)\u0027, function () { pm.response.to.have.status(201); });",
+                                                                                    "var j = pm.response.json();",
+                                                                                    "pm.test(\u0027Stock disponible = stock inicial\u0027, function () { pm.expect(j.stockDisponible).to.equal(100); pm.expect(j.stockInicial).to.equal(100); });",
+                                                                                    "pm.collectionVariables.set(\u0027tipoTicketId\u0027, j.id);"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "GET Listar clientes",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/clientes",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "clientes"
+                                                                           ]
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Responde 200\u0027, function () { pm.response.to.have.status(200); });"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "DELETE Desactivar evento",
+                                      "request":  {
+                                                      "method":  "DELETE",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/eventos/{{eventoId}}",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "eventos",
+                                                                               "{{eventoId}}"
+                                                                           ]
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Evento desactivado (204)\u0027, function () { pm.response.to.have.status(204); });"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "DELETE Desactivar tipo de ticket",
+                                      "request":  {
+                                                      "method":  "DELETE",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/tickets/{{tipoTicketId}}",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "tickets",
+                                                                               "{{tipoTicketId}}"
+                                                                           ]
+                                                              }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Tipo desactivado (204)\u0027, function () { pm.response.to.have.status(204); });"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "PUT Actualizar tipo de ticket",
+                                      "request":  {
+                                                      "method":  "PUT",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/tickets/{{tipoTicketId}}",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "tickets",
+                                                                               "{{tipoTicketId}}"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"nombre\": \"VIP Plus\",\n  \"precio\": 150\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Tipo de ticket actualizado (200)\u0027, function () { pm.response.to.have.status(200); });",
+                                                                                    "pm.test(\u0027Precio actualizado\u0027, function () { pm.expect(pm.response.json().precio).to.equal(150); });"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "PUT Actualizar evento",
+                                      "request":  {
+                                                      "method":  "PUT",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "bearer",
+                                                                   "bearer":  [
+                                                                                  {
+                                                                                      "key":  "token",
+                                                                                      "value":  "{{adminToken}}",
+                                                                                      "type":  "string"
+                                                                                  }
+                                                                              ]
+                                                               },
+                                                      "url":  {
+                                                                  "raw":  "{{baseUrl}}/api/eventos/{{eventoId}}",
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "eventos",
+                                                                               "{{eventoId}}"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "mode":  "raw",
+                                                                   "raw":  "{\n  \"nombre\": \"Concierto 2027 - Edición especial\",\n  \"descripcion\": \"Evento musical actualizado\",\n  \"lugar\": \"Estadio Nacional, Lima\",\n  \"fecha\": \"{{fechaEventoNueva}}\",\n  \"categoria\": \"Concierto\"\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               }
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "listen":  "test",
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027Evento actualizado (200)\u0027, function () { pm.response.to.have.status(200); });",
+                                                                                    "pm.test(\u0027Se guardaron los cambios\u0027, function () { pm.expect(pm.response.json().nombre).to.include(\u0027Edición especial\u0027); });"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   }
+                                                    }
+                                                ]
+                                  }
+                              ]
+                 }
+             ],
+    "variable":  [
+                     {
+                         "key":  "baseUrl",
+                         "value":  "http://localhost:5000",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "adminCorreo",
+                         "value":  "admin@ticketsale.local",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "adminPassword",
+                         "value":  "Admin123!",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "clientePassword",
+                         "value":  "Password123!",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "adminToken",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "clienteToken",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "cliente2Token",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "clienteCorreo",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "cliente2Correo",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "clienteId",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "cliente2Id",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "eventoId",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "tipoTicketId",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "tipoStockBajoId",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "ventaId",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "ventaAjenaId",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "ticketId",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "fechaEvento",
+                         "value":  "",
+                         "type":  "string"
+                     },
+                     {
+                         "key":  "fechaEventoNueva",
+                         "value":  "",
+                         "type":  "string"
+                     }
+                 ]
+}

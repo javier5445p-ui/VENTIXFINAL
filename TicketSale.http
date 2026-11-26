@@ -1,0 +1,142 @@
+@TicketSale_HostAddress = http://localhost:5000
+@tokenAdmin = PEGA_AQUI_EL_TOKEN_DEL_ADMIN
+@tokenCliente = PEGA_AQUI_EL_TOKEN_DEL_CLIENTE
+@clienteId = PEGA_AQUI_EL_ID_DEL_CLIENTE
+@eventoId = PEGA_AQUI_EL_ID_DEL_EVENTO
+@tipoTicketId = PEGA_AQUI_EL_ID_DEL_TIPO_TICKET
+@ventaId = PEGA_AQUI_EL_ID_DE_LA_VENTA
+
+### Login del administrador (creado automáticamente)
+POST {{TicketSale_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "correo": "admin@ticketsale.local",
+  "password": "Admin123!"
+}
+
+### Registrar un cliente (copia el "id" de la respuesta)
+POST {{TicketSale_HostAddress}}/api/clientes
+Content-Type: application/json
+
+{
+  "nombre": "Carlos Pérez",
+  "correo": "carlos@example.com",
+  "password": "Password123!"
+}
+
+### Login del cliente (usa el token devuelto en solicitudes protegidas)
+POST {{TicketSale_HostAddress}}/api/auth/login
+Content-Type: application/json
+
+{
+  "correo": "carlos@example.com",
+  "password": "Password123!"
+}
+
+### Ver mi perfil
+GET {{TicketSale_HostAddress}}/api/clientes/me
+Authorization: Bearer {{tokenCliente}}
+
+### Actualizar mi perfil (password es opcional)
+PUT {{TicketSale_HostAddress}}/api/clientes/me
+Authorization: Bearer {{tokenCliente}}
+Content-Type: application/json
+
+{
+  "nombre": "Carlos Pérez",
+  "correo": "carlos@example.com",
+  "password": "NuevaPassword123!"
+}
+
+### Crear un evento (solo administrador; copia el "id")
+POST {{TicketSale_HostAddress}}/api/eventos
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "nombre": "Concierto 2027",
+  "descripcion": "Evento musical",
+  "lugar": "Lima",
+  "fecha": "2027-05-20T20:00:00",
+  "categoria": "Concierto"
+}
+
+### Crear un tipo de ticket (solo administrador; copia el "id")
+POST {{TicketSale_HostAddress}}/api/tickets
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "eventoId": "{{eventoId}}",
+  "nombre": "VIP",
+  "precio": 120,
+  "stock": 100
+}
+
+### Comprar entradas (la cuenta de cliente se toma del token)
+POST {{TicketSale_HostAddress}}/api/ventas
+Authorization: Bearer {{tokenCliente}}
+Content-Type: application/json
+
+{
+  "tipoTicketId": "{{tipoTicketId}}",
+  "cantidad": 2
+}
+
+### Ver eventos y tipos de entrada (público)
+GET {{TicketSale_HostAddress}}/api/eventos?buscar=concierto
+
+###
+GET {{TicketSale_HostAddress}}/api/tickets?eventoId={{eventoId}}
+
+### Ver mis compras y mis entradas
+GET {{TicketSale_HostAddress}}/api/ventas/cliente/{{clienteId}}
+Authorization: Bearer {{tokenCliente}}
+
+###
+GET {{TicketSale_HostAddress}}/api/tickets-emitidos/cliente/{{clienteId}}
+Authorization: Bearer {{tokenCliente}}
+
+### Administración: ver usuarios, ventas y entradas emitidas
+GET {{TicketSale_HostAddress}}/api/clientes
+Authorization: Bearer {{tokenAdmin}}
+
+###
+GET {{TicketSale_HostAddress}}/api/ventas
+Authorization: Bearer {{tokenAdmin}}
+
+###
+GET {{TicketSale_HostAddress}}/api/tickets-emitidos
+Authorization: Bearer {{tokenAdmin}}
+
+### Cancelar una venta (el cliente la suya, el administrador cualquiera): anula tickets y devuelve stock
+DELETE {{TicketSale_HostAddress}}/api/ventas/{{ventaId}}
+Authorization: Bearer {{tokenCliente}}
+
+### Actualizar un evento (solo administrador)
+PUT {{TicketSale_HostAddress}}/api/eventos/{{eventoId}}
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "nombre": "Concierto 2027 - Edición especial",
+  "descripcion": "Evento musical",
+  "lugar": "Lima",
+  "fecha": "2027-06-20T20:00:00",
+  "categoria": "Concierto"
+}
+
+### Actualizar un tipo de ticket (solo administrador)
+PUT {{TicketSale_HostAddress}}/api/tickets/{{tipoTicketId}}
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "nombre": "VIP Plus",
+  "precio": 150
+}
+
+### Desactivar evento (solo administrador)
+DELETE {{TicketSale_HostAddress}}/api/eventos/{{eventoId}}
+Authorization: Bearer {{tokenAdmin}}
